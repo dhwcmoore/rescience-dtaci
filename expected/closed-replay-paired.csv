@@ -1,0 +1,9 @@
+stock,method,jointly_bounded,normalized_hits,unnormalized_hits,normalized_narrower,unnormalized_narrower,unnormalized_only_unbounded,normalized_hits_on_those_days
+AMD,AgACI,6091,5479,5491,4182,1909,160,152
+AMD,DtACI,6112,5504,5509,4232,1880,139,129
+Blackberry,AgACI,4135,3709,3736,3289,846,210,196
+Blackberry,DtACI,4173,3736,3765,3267,906,172,161
+Fannie Mae,AgACI,6066,5465,5491,4867,1199,185,164
+Fannie Mae,DtACI,6041,5434,5449,4773,1268,210,192
+Nvidia,AgACI,4207,3781,3800,2945,1262,147,134
+Nvidia,DtACI,4234,3805,3813,3057,1177,120,110
