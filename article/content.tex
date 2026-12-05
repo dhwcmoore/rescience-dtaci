@@ -1,0 +1,1354 @@
+\section{Replication summary}\label{replication-summary}
+
+\citet{gibbs2024conformal} introduced dynamically-tuned adaptive conformal
+inference (DtACI) and evaluated it, among other tasks, on one-step
+forecasts of the squared daily return of four stocks (their Section 4.2.1).
+Their notebook compares the local coverage of DtACI with that of
+AgACI~\citep{zaffran2022adaptive}, MVP~\citep{bastani2022practical} and a
+constant baseline, at a 90\% target and under two conformity scores. The
+notebook, its three R scripts and the four price files are public at the
+commit given in Section~\ref{sources-task-and-execution}.
+
+The replication proceeded in three steps. We first ran the authors' notebook
+unchanged and compared its seven figures with the published ones
+(Section~\ref{sources-task-and-execution}). Because the notebook records only
+whether each outcome was covered, we then wrote our own code to reconstruct
+every daily prediction set from the saved scores and forecasts; under the
+notebook's rules it reproduces each saved decision
+(Section~\ref{reconstructing-the-prediction-sets}). Where the reconstruction
+showed the code departing from the paper, we replayed the adaptive updates
+under the paper's rule
+(Section~\ref{replay-with-closed-membership-in-the-updates}).
+
+The notebook ran to completion, and by visual inspection its figures are
+broadly consistent with the published ones; two plotting details differ.
+Two departures of the code from the paper
+were found. The notebook's quantile search treats tied scores strictly, while
+the paper defines membership by a non-strict inequality
+(Section~\ref{coverage-rule-and-the-source-of-the-discrepancy}). The
+notebook's local coverage is a trailing average, while the paper's Equation 7
+is centred, so the notebook plots each window's average 250 trading days
+after the date at which the paper's definition places it
+(Section~\ref{audit-of-the-local-coverage-comparison}). Replaying the updates
+under the paper's rule changes no stock--method--score coverage rate of DtACI
+or AgACI by more than 0.24 percentage points
+(Table~\ref{tab:three-evaluations}). We therefore regard the original results
+as replicated, with both departures documented: they matter only for
+differences smaller than the published figures can show, and some of the
+comparisons below are of that size.
+
+The remainder of the article reports an extension that the replication made
+possible. Holding the variance forecasts and evaluation dates fixed, we ask
+what changes when only the conformity score changes
+(Sections~\ref{matched-day-findings}
+and~\ref{fixed-level-matched-day-and-matched-window-coverage}--\ref{direct-coverage-on-jointly-bounded-dates}),
+and whether the pattern recurs on the S\&P~500 under a protocol fixed before
+any model was fitted (Section~\ref{sp-500-extension}).
+
+The rolling GARCH forecasts come from the authors' code, which we ran but did
+not rewrite. Everything downstream of the forecasts is our own
+implementation: the set reconstruction in R, and the decision audit,
+closed-update replay and block bootstrap in Python.
+Section~\ref{code-and-data} describes two ways to rerun the analyses, one of
+which starts from the public price files alone.
+
+We sent this article to the original authors on 4 December 2026 and asked
+in particular whether we had understood their intended treatment of ties.
+No substantive reply had been received when it was submitted.
+
+\section{Extension: matched-day findings}\label{matched-day-findings}
+
+Adaptive conformal procedures can maintain empirical coverage by
+occasionally issuing the entire outcome space. This behaviour has been
+documented for ACI, including on stock-price data~\citep{zaffran2022adaptive,angelopoulos2023conformal}. Using the
+four original stock series from Gibbs and Candès' DtACI experiment~\citeyearpar{gibbs2024conformal}, we ask a more specific question: what changes when we alter the
+conformity score while holding the base variance forecasts and
+evaluation dates fixed?
+
+Our primary findings concern boundedness and paired interval width.
+Across the four original stocks and the prespecified S\&P 500 extension,
+the normalised score issued no unbounded sets in the runs reported here.
+The unnormalised score sometimes admitted every non-negative squared
+return. On most jointly bounded dates the normalised interval was
+narrower. The observed coverage gaps were small, and the sign of a small
+gap can depend on tie handling. We report direct coverage, unbounded-set
+frequency, and paired widths together.
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{Bounded forecasts on the same dates.} In the closed-membership replay, the unnormalised score led DtACI and AgACI to issue the full non-negative range on 641 and 702 stock-days, respectively. On those same dates, the normalised score issued bounded intervals that covered 592 and 646 realised outcomes. The fixed-level diagnostic, which evaluates the notebook-generated sets under closed membership, showed the same pattern: 591 of 640 and 650 of 707 outcomes were covered by bounded normalised intervals. In the prospectively
+  specified S\&P 500 extension, bounded normalised intervals covered all
+  15 DtACI outcomes and both AgACI outcomes on the corresponding dates.
+  Because the base forecast history and adaptive algorithm remain fixed
+  within each pair, these differences isolate the choice of conformity
+  score.
+\item
+  \textbf{Coverage and width when both intervals are finite.} In the closed-membership replay, normalised intervals were narrower on a majority of jointly bounded dates, and absolute coverage gaps remained below one percentage point in every pair. In the fixed-level diagnostic for the Fannie Mae
+  episode and the S\&P 500 extension, both scores achieved nearly
+  identical coverage on jointly bounded days, with the normalised
+  interval narrower on most such dates for both methods. The same
+  pattern holds across all eight stock--method pairs over the full
+  four-stock series, where the largest absolute coverage gap on jointly
+  bounded days was 0.60 percentage points.
+\item
+  \textbf{Rolling coverage and window selection.} In the fixed-level comparison, changing the conformity score shifted 500-day rolling coverage less for DtACI and AgACI than for the constant baseline. For a given score and method in the original notebook-rule run, the centred and trailing summaries agreed on all 137,608 shared windows once we aligned their actual endpoints. The five apparent discrepancies in minimum coverage arose because the summaries admitted different windows.
+\end{enumerate}
+
+\subsection{Related work}\label{related-work}
+
+\citet{zaffran2022adaptive} introduced AgACI and documented that larger ACI
+learning rates produce infinite intervals more frequently. In their
+Appendix D.3, they also examined how an alternative procedure performed
+on the exact dates when the larger learning rate went infinite: in their
+first ARMA configuration, the smaller learning rate missed on 53 of 562
+such dates (9.4\%). Our corresponding miss rates on market data are
+49/640 (7.7\%) for DtACI and 57/707 (8.1\%) for AgACI, applying the same
+matched-day diagnostic to a change of conformity score rather than
+learning rate. \citet{angelopoulos2023conformal} examined
+unbounded intervals in their Amazon opening-price experiment and
+considered a clipped variant. Here, the conformity score serves as the
+intervention while the variance forecasts remain fixed, and the S\&P 500
+extension tests whether the pattern recurs on a separate series.
+
+\section{Sources, task, and
+execution}\label{sources-task-and-execution}
+
+This replication follows the stock-volatility experiment in Section
+4.2.1 of \citet{gibbs2024conformal}, using the authors' original CSV files
+and notebook at commit \path{1288af7929c7d5c741735f4194272e9b3d9ffb39}
+(\href{https://github.com/isgibbs/DtACI/tree/1288af7929c7d5c741735f4194272e9b3d9ffb39}{Pinned replication repository}). The raw files are stored in reverse
+chronological order and end with the most recent observation on 30 April
+2021. Following the authors' code, the notebook reverses the
+opening-price series, computes simple returns, and truncates the AMD and
+Fannie Mae return series.
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.1700}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.3800}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.1500}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.3000}}@{}}
+\caption{Original stock series and evaluated days.}\label{tab:series}\\
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Stock
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Original CSV
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Raw rows
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Evaluated days per score and method
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\caption[]{(continued)}\\
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Stock
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Original CSV
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Raw rows
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Evaluated days per score and method
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+AMD & \path{AMDDailyPrices.csv} & 9,195 & 6,251 \\*
+BlackBerry & \path{BlackberryDailyPrices.csv} & 5,596 & 4,345 \\*
+Fannie Mae & \path{FannieMaeDailyPrices.csv} & 9,196 & 6,251 \\*
+NVIDIA & \path{NividiaDailyPrices.csv} & 5,605 & 4,354 \\*
+\end{longtable}
+
+The prediction target is the squared one-step simple return,
+\(V_t = R_t^2\). One-step variance is estimated with a rolling normal
+\(\text{sGARCH}(1,1)\) model with zero mean using the hybrid solver.
+Although the lookback parameter is set to 1,250, the implemented fit
+slice runs from \(t - 1249\) through \(t - 1\), yielding 1,249
+observations per fit. The unnormalised conformity score is the absolute
+error \(\vert{}V_t - \hat{\sigma}_t^2\vert{}\); the normalised score
+divides that error by the predicted variance \(\hat{\sigma}_t^2\).
+Calibration uses prior scores, and the target coverage level is 90\%.
+
+The GARCH fits and original notebook runs used R with \texttt{rugarch}
+1.5.6. Thirty sampled GARCH fits all converged, with a median runtime of
+0.108 seconds. The baseline script executed all 13 code cells in 1 h 14
+min 41 sec (exit status 0) and produced seven valid PDF figures. The run
+logged one \texttt{ggplot2} size-aesthetic deprecation warning, five
+removed-row warnings, and no convergence warnings. Input and source file
+hashes matched before and after execution. By visual inspection, the
+seven generated plots appeared broadly consistent with the published
+figures, though two plotting details differ: the normalised coverage
+cell imposes y-axis limits of 0.80 and 0.965 (which can clip points),
+and the rendered method colours differ from those in the published
+paper. The rendered caption for Figure 4.5 matches the notebook's
+absolute-error score.
+
+A second run saved the rolling scores and variance forecasts prior to
+beta computation and exported 169,608 daily outcomes across 32
+stock--method--score groups, with zero missing and zero invalid entries.
+It completed in 1 h 26 min 38 sec (exit status 0) with no logged
+warnings. Date alignment was verified against the return targets, and
+the original baseline figures, notebook, and CSVs passed an
+unchanged-hash check.
+
+\section{Reconstructing the prediction
+sets}\label{reconstructing-the-prediction-sets}
+
+Because the original notebook records only binary coverage decisions,
+evaluating interval behaviour requires reconstructing the prediction
+sets themselves. We regenerated each method's daily miscoverage level
+\(\alpha_t\) using the authors' beta search tolerance of 0.001. Writing
+\(v_t = \hat{\sigma}_t^2\) and letting \(q_t\) denote the empirical
+\((1 - \alpha_t)\)-quantile of prior scores at an interior level, the
+reconstructed prediction set is
+
+\[C_t = \begin{cases} [0, \infty), & \alpha_t \le 0, \\ [\max(0, v_t - r_t), \, v_t + r_t], & 0 < \alpha_t < 1, \\ \emptyset, & \alpha_t \ge 1, \end{cases} \qquad r_t = \begin{cases} q_t v_t, & \text{normalised}, \\ q_t, & \text{unnormalised}. \end{cases}\]
+
+No empty sets occurred in any reported run. A bounded set with upper
+endpoint \(U_t\) rules out absolute daily returns above \(\sqrt{U_t}\),
+and when its lower endpoint is zero, its width equals \(U_t\). Under a
+correctly scaled Gaussian benchmark, the 90th percentile of
+\(\vert{}Z^2 - 1\vert{}\) is approximately 1.71, which places the lower
+endpoint at zero. In practice, adaptive quantiles vary by date. In the
+S\&P 500 extension, the normalised lower endpoint was zero on 750/760
+DtACI days and 752/760 AgACI days, with median upper endpoints
+(expressed as absolute daily returns, \(\sqrt{U_t}\)) of 1.37\% and
+1.36\%, respectively, over the full evaluation period.
+
+BlackBerry is a notable exception: its normalised lower endpoint was
+strictly positive on 1,419/4,345 DtACI days and 1,417/4,345 AgACI days.
+A bounded interval therefore always imposes an upper cap on returns, but
+it can also exclude sufficiently small absolute moves---a restriction
+that interval width alone cannot reveal. A positive normalised lower
+endpoint requires \(q_t < 1\). For BlackBerry, only 8 of the 1,419
+positive DtACI lower bounds and 12 of the 1,417 positive AgACI lower
+bounds occurred at \(\alpha_t > 0.16\), indicating that the
+calibration-score distribution---rather than elevated miscoverage levels
+alone---drives their prevalence. Among BlackBerry's normalised misses,
+39 of 443 for DtACI and 38 of 434 for AgACI fell below the lower
+endpoint, while the remaining 404 and 396 exceeded the upper endpoint.
+Whether the fitted variance scale or the conditional shape of
+BlackBerry's returns explains this score distribution remains open.
+
+DtACI used the weighted mean of its experts' miscoverage levels. Under
+the notebook's update rules, our reconstruction of DtACI, AgACI, and the
+constant baseline reproduced all saved notebook decisions.
+
+\subsection{Coverage rule and the source of the
+discrepancy}\label{coverage-rule-and-the-source-of-the-discrepancy}
+
+\citet{gibbs2024conformal} define set membership via a non-strict score
+inequality calibrated on an equally weighted empirical distribution,
+without specifying a quantile interpolation rule. In the notebook,
+\texttt{findBeta} calls R's default type-7 quantile, but advances its
+lower search bound only when the quantile is strictly greater than the
+realised score; it then compares \(\alpha_t\) against the returned
+midpoint under a search tolerance of 0.001. At tied score thresholds,
+this strict search can underestimate the largest miscoverage level
+compatible with closed-set membership. Specifically, zero returns always
+yield a normalised score of exactly 1 (whereas their unnormalised score
+equals the day-specific variance forecast). Across a plateau of tied
+scores, the strict search approaches the smaller miscoverage edge, while
+the closed supremum lies at the larger edge. This tie follows from the score definition
+whenever two successive observed prices are equal and the variance
+forecast is positive. The frequency of such observations can vary by
+asset, price precision, and sampling convention. The audit does not
+attribute the zero returns to the choice of opening prices or to the
+sample truncation.
+
+To isolate this effect, we held the notebook-generated \(\alpha_t\)
+trajectories fixed and recomputed coverage under both rules. The
+regenerated beta rule matched every exported decision, including all MVP
+replays, and closed type-7 score membership agreed exactly with direct
+interval membership across all 32 primary stock--method--score groups.
+Relative to the notebook rule, direct membership added 374 hits and
+removed 20 for the normalised score; 370 of those 374 added hits were
+zero returns tied exactly at \(q_t = 1\). For the unnormalised score,
+direct membership added 5 hits and removed 16. Switching the direct
+score check from non-strict to strict altered 374 normalised
+classifications and zero unnormalised ones, while the strict direct
+check still differed from the finite-tolerance beta rule on 28
+normalised and 21 unnormalised classifications. Of the 122 distinct
+Fannie Mae zero-return disagreement dates, only one occurred before 2011
+and none fell within the 2007--09 episode. The single largest
+fixed-level discrepancy occurred in the normalised Fannie Mae constant
+baseline (104 days: 102 added and 2 removed direct hits).
+
+The fixed-level tables in Sections~\ref{fixed-level-matched-day-and-matched-window-coverage}--\ref{sp-500-extension} evaluate the notebook
+trajectories under closed direct membership. Section~\ref{replay-with-closed-membership-in-the-updates} replays the
+adaptive updates themselves under the closed convention, while the
+window-label audit in Section~\ref{audit-of-the-local-coverage-comparison} retains the original notebook rule.
+
+Across the full series, the normalised score had a smaller median
+bounded width in all 16 stock--method pairs. The 90th-percentile bounded
+width, however, did not favour one score uniformly: for BlackBerry
+DtACI, for instance, the normalised and unnormalised 90th-percentile
+bounded widths were 0.00582 and 0.00521, respectively. Note that these
+full-series width summaries condition separately on each score's own
+bounded days.
+
+\begin{longtable}[]{@{}lll@{}}
+\caption{Unbounded prediction sets by method and score across the four stocks.}\label{tab:unbounded-counts}\\
+\toprule\noalign{}
+Method & Normalised unbounded sets & Unnormalised unbounded sets \\
+\midrule\noalign{}
+\endfirsthead
+\caption[]{(continued)}\\
+\toprule\noalign{}
+Method & Normalised unbounded sets & Unnormalised unbounded sets \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+DtACI & 0 & 640 \\*
+AgACI & 0 & 707 \\*
+Constant baseline & 0 & 0 \\*
+\end{longtable}
+
+Each method--score combination spans 21,201 prediction dates across the
+four stocks. Unbounded sets clustered sharply in time: for both DtACI
+and AgACI, the densest 500-day windows occurred around 2008--09 for AMD,
+NVIDIA, and Fannie Mae, and around 2019--21 for BlackBerry.
+
+\section{Fixed-level matched-day and matched-window
+coverage}\label{fixed-level-matched-day-and-matched-window-coverage}
+
+In the table below, each pair reports the normalised result first and
+the unnormalised result second. The signed gap is normalised minus
+unnormalised on the 500-day window with the largest absolute difference
+(ties go to the earliest window). ``Exclusive hits'' counts dates on
+which only the indicated score covered the outcome under direct interval
+membership. The two rolling minima in a row may come from different
+500-day windows, evaluated over all complete 500-day windows on the
+common sequence. Under direct membership, the NVIDIA constant baseline
+reaches a 9.4 percentage-point gap in both directions, with the positive
+window occurring first; under the original notebook rule, the maximum
+gap is negative only.
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}@{}}
+\caption{Fixed-level coverage by stock and method (normalised / unnormalised).}\label{tab:fixed-level}\\
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Stock
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Method
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Overall coverage (\%)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Exclusive hits
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Lowest window coverage (\%)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Largest same-window gap (pp)
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\caption[]{(continued)}\\
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Stock
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Method
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Overall coverage (\%)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Exclusive hits
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Lowest window coverage (\%)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Largest same-window gap (pp)
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+AMD & AgACI & 90.4 / 90.4 & 98 / 100 & 87.4 / 88.0 & -2.6 \\*
+AMD & Constant baseline & 90.3 / 89.3 & 240 / 177 & 83.4 / 69.6 &
++16.6 \\*
+AMD & DtACI & 90.4 / 90.4 & 105 / 104 & 87.6 / 88.0 & +2.4 \\*
+BlackBerry & AgACI & 90.0 / 90.8 & 81 / 115 & 87.6 / 88.6 & -3.6 \\*
+BlackBerry & Constant baseline & 89.1 / 88.6 & 201 / 180 & 81.8 / 69.6 &
++18.2 \\*
+BlackBerry & DtACI & 89.8 / 90.6 & 81 / 116 & 87.0 / 88.4 & -2.8 \\*
+Fannie Mae & AgACI & 90.9 / 90.8 & 162 / 154 & 85.4 / 87.8 & -5.0 \\*
+Fannie Mae & Constant baseline & 90.9 / 88.5 & 379 / 229 & 83.0 / 39.0 &
++46.2 \\*
+Fannie Mae & DtACI & 90.7 / 90.5 & 166 / 153 & 86.6 / 88.0 & -3.2 \\*
+NVIDIA & AgACI & 90.1 / 90.6 & 83 / 108 & 88.0 / 88.4 & -3.4 \\*
+NVIDIA & Constant baseline & 88.7 / 89.5 & 200 / 239 & 84.6 / 77.6 &
++9.4 \\*
+NVIDIA & DtACI & 89.9 / 90.3 & 80 / 98 & 87.6 / 87.8 & -3.2 \\*
+\end{longtable}
+
+The largest single-window discrepancy occurred in Fannie Mae's constant
+baseline: from 24 September 2007 through 16 September 2009, the
+normalised score covered 85.2\% of outcomes whereas the unnormalised
+score covered only 39.0\%. We carry this window forward into the
+diagnostics below because it was already identified by the notebook-rule
+comparison and also maximises the gap under direct membership; its
+selection is retrospective.
+
+\section{What happened on the days one score went
+unbounded}\label{what-happened-on-the-days-one-score-went-unbounded}
+
+On every date when unnormalised DtACI or AgACI issued an unbounded set,
+its normalised counterpart issued a bounded interval. The table below
+reports direct coverage and widths (in squared-return units) for those
+bounded normalised intervals on precisely those dates. Pooled totals
+aggregate stock-day observations within each method without assuming
+independence.
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}@{}}
+\caption{Normalised intervals on dates when the unnormalised set was unbounded.}\label{tab:unbounded-days}\\
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Stock
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Method
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Normalised hits / unnormalised unbounded days
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Direct coverage (\%)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Median normalised width
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+90th-percentile normalised width
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\caption[]{(continued)}\\
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Stock
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Method
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Normalised hits / unnormalised unbounded days
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Direct coverage (\%)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Median normalised width
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+90th-percentile normalised width
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+AMD & DtACI & 129 / 139 & 92.8 & 0.00987 & 0.0227 \\*
+AMD & AgACI & 151 / 159 & 95.0 & 0.0107 & 0.0231 \\*
+BlackBerry & DtACI & 162 / 172 & 94.2 & 0.0126 & 0.0479 \\*
+BlackBerry & AgACI & 198 / 211 & 93.8 & 0.0133 & 0.0413 \\*
+NVIDIA & DtACI & 108 / 119 & 90.8 & 0.00888 & 0.0243 \\*
+NVIDIA & AgACI & 132 / 146 & 90.4 & 0.00895 & 0.0245 \\*
+Fannie Mae & DtACI & 192 / 210 & 91.4 & 0.0267 & 0.571 \\*
+Fannie Mae & AgACI & 169 / 191 & 88.5 & 0.0399 & 0.597 \\*
+\end{longtable}
+
+Pooled across the four stocks, normalised intervals covered 591/640
+(92.3\%) of these dates for DtACI and 650/707 (91.9\%) for AgACI.
+Because these rates condition on dates selected by the unnormalised
+method's own decisions, they describe what the normalised score achieved
+on those dates rather than how the unnormalised method would behave if a
+bound were imposed on its forecasts.
+
+\subsection{The 500-day Fannie Mae
+episode}\label{the-500-day-fannie-mae-episode}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}@{}}
+\caption{Fannie Mae episode (24 September 2007 -- 16 September 2009). Widths refer to each row's own bounded sets.}\label{tab:fannie-episode}\\
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Method
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Score
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+All hits
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Unbounded days
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Hits on bounded days
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Bounded width (median / p90)
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\caption[]{(continued)}\\
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Method
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Score
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+All hits
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Unbounded days
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Hits on bounded days
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Bounded width (median / p90)
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+DtACI & Normalised & 448 / 500 & 0 & 448 / 500 & 0.0166 / 0.250 \\*
+DtACI & Unnormalised & 460 / 500 & 145 & 315 / 355 & 0.0159 / 0.141 \\*
+AgACI & Normalised & 445 / 500 & 0 & 445 / 500 & 0.0163 / 0.267 \\*
+AgACI & Unnormalised & 465 / 500 & 164 & 301 / 336 & 0.0137 / 0.129 \\*
+\end{longtable}
+
+Comparing each score's own bounded-day median can be misleading because
+the two sets of dates differ. When restricted to dates bounded under
+both scores, the normalised interval was narrower on 254 of 355 DtACI
+days and 224 of 336 AgACI days, with zero ties. On those matched dates,
+the median widths were 0.0128 versus 0.0159 for DtACI and 0.0124 versus
+0.0137 for AgACI---reversing the ordering seen in Table~\ref{tab:fannie-episode}.
+
+On the 145 dates when unnormalised DtACI went unbounded, normalised
+DtACI covered 131 outcomes (90.3\%) with bounded intervals whose median
+width was 0.0268 and 90th-percentile width was 0.723---both wider than
+the episode-wide normalised summaries. Similarly, on the 164 dates when
+unnormalised AgACI went unbounded, normalised AgACI covered 144 outcomes
+(87.8\%), with median width 0.0401 and 90th-percentile width 0.63.
+Normalised intervals thus remained finite and continued to exclude
+outcomes on every day, often by widening substantially during stress.
+
+\subsection{Direct coverage on jointly bounded
+dates}\label{direct-coverage-on-jointly-bounded-dates}
+
+The table below reports full-series direct hit counts on dates when both
+scores issued bounded intervals, ensuring an identical date set within
+each row. In every row, the normalised interval was narrower on a
+majority of jointly bounded dates, with no ties. The largest absolute
+coverage gap was 25/4,173 (0.60 percentage points) for BlackBerry DtACI.
+Under the original notebook rule, however, the unnormalised score
+recorded more hits on these same jointly bounded dates in all eight
+adaptive pairs, with gaps ranging from 0.08 to 0.84 percentage points.
+Nearly all normalised rule disagreements for the adaptive pairs occurred
+on jointly bounded dates (198 of 199), demonstrating that the sign of
+small coverage gaps depends on how quantile ties are handled. Width
+comparisons here reflect fixed notebook trajectories; Section~\ref{replay-with-closed-membership-in-the-updates} recomputes them under closed updates.
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}@{}}
+\caption{Direct coverage on jointly bounded dates over the full series.}\label{tab:jointly-bounded}\\
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Stock
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Method
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Dates
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Normalised hits
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Unnormalised hits
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Normalised narrower
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\caption[]{(continued)}\\
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Stock
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Method
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Dates
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Normalised hits
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Unnormalised hits
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Normalised narrower
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+AMD & DtACI & 6,112 & 5,521 & 5,510 & 4,071 \\*
+AMD & AgACI & 6,092 & 5,497 & 5,491 & 4,020 \\*
+BlackBerry & DtACI & 4,173 & 3,740 & 3,765 & 3,174 \\*
+BlackBerry & AgACI & 4,134 & 3,713 & 3,734 & 3,215 \\*
+Fannie Mae & DtACI & 6,041 & 5,480 & 5,449 & 4,680 \\*
+Fannie Mae & AgACI & 6,060 & 5,514 & 5,484 & 4,747 \\*
+NVIDIA & DtACI & 4,235 & 3,807 & 3,814 & 3,043 \\*
+NVIDIA & AgACI & 4,208 & 3,789 & 3,800 & 2,916 \\*
+\end{longtable}
+
+Subtracting directly verified hits on the exclusive unbounded dates from
+the all-date totals gives the matched-date breakdown below for the
+Fannie Mae episode and the S\&P 500 extension:
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}@{}}
+\caption{Matched-date breakdown for the Fannie Mae episode and the S\&P 500 extension.}\label{tab:matched-breakdown}\\
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Series
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Method
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Dates
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Normalised hits
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Unnormalised hits
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Normalised narrower
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\caption[]{(continued)}\\
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Series
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Method
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Dates
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Normalised hits
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Unnormalised hits
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Normalised narrower
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Fannie Mae episode & DtACI & 355 & 317 & 315 & 254 \\*
+Fannie Mae episode & AgACI & 336 & 301 & 301 & 224 \\*
+S\&P 500 & DtACI & 745 & 670 & 671 & 526 \\*
+S\&P 500 & AgACI & 758 & 683 & 683 & 536 \\*
+\end{longtable}
+
+In the Fannie Mae episode, the unnormalised score's higher overall hit
+count came entirely from dates on which it issued \([0, \infty)\). On
+jointly bounded dates, the normalised score recorded two more hits under
+DtACI and the exact same number under AgACI.
+
+\section{S\&P 500 extension}\label{sp-500-extension}
+
+To test whether the pattern recurs out of sample, we fixed the data
+source, date range, scoring rules, and primary comparison in
+\path{protocol.md} (Section~\ref{code-and-data}) before fitting any models. The primary comparison
+counts unbounded sets for both scores over the full eligible series and,
+on dates when exactly one set is unbounded, records direct coverage and
+widths for the bounded score. Overall direct coverage and widths on
+jointly bounded dates were specified as secondary summaries. We
+evaluated the full series without selecting a specific episode for the
+primary result; the April--May 2025 plot is descriptive.
+
+The series uses FRED's daily S\&P 500 closing levels for 2018--2025
+(\href{https://fred.stlouisfed.org/series/SP500}{FRED SP500 series}), producing squared close-to-close returns. Because
+the original four-stock experiment used opening prices, both the
+underlying asset and the observation timing differ from the original
+benchmark. The raw download contained 2,011 published closes from 2
+January 2018 through 31 December 2025 and 76 rows without a published
+close. Both scores shared a single sequence of 761 rolling variance
+forecasts, all of which passed the fit and forecast checks, with the
+first forecast supplying the initial score history. Evaluation spans 760
+trading dates from 20 December 2022 through 31 December 2025. The 90\%
+coverage target, GARCH specification, lookback window, score-history
+rule, and interval reconstruction conventions match the original
+experiment.
+
+\begin{longtable}[]{@{}llll@{}}
+\caption{S\&P 500 direct coverage by method and score.}\label{tab:sp500-coverage}\\
+\toprule\noalign{}
+Method & Score & Direct coverage & Unbounded days \\
+\midrule\noalign{}
+\endfirsthead
+\caption[]{(continued)}\\
+\toprule\noalign{}
+Method & Score & Direct coverage & Unbounded days \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+DtACI & Normalised & 685 / 760 (90.1\%) & 0 \\*
+DtACI & Unnormalised & 686 / 760 (90.3\%) & 15 \\*
+AgACI & Normalised & 685 / 760 (90.1\%) & 0 \\*
+AgACI & Unnormalised & 685 / 760 (90.1\%) & 2 \\*
+\end{longtable}
+
+Neither score produced empty sets. Direct membership and the notebook
+rule agreed on every DtACI date and differed once for normalised AgACI;
+all rates above use direct membership.
+
+The 15 unnormalised DtACI unbounded dates were 10, 11, 14, 15, 16, 17,
+21, 29, and 30 April 2025 and 1, 2, 13, 14, 15, and 16 May 2025. The two
+unnormalised AgACI unbounded dates were 10 and 11 April 2025---both a
+subset of the DtACI dates. These dates follow the April 2025 US tariff
+announcement and subsequent market repricing~\citep{garimella2025market}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.96\linewidth]{SP500-DtACI-paper-figure.png}
+\caption{The 15 S\&P 500 forecast dates in April and May 2025 when unnormalised DtACI issued the full non-negative range $[0, \infty)$. Normalised DtACI issued a bounded interval and covered the realised outcome on each date. Markers indicate dates and set status.}\label{fig:sp500-dates}
+\end{figure}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2500}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2500}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2500}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2500}}@{}}
+\caption{Normalised intervals on dates when only the unnormalised set was unbounded.}\label{tab:sp500-only-unbounded}\\
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Method
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Dates
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Direct hits
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Normalised bounded width
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\caption[]{(continued)}\\
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Method
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Dates
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Direct hits
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Normalised bounded width
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+DtACI & All 15 qualifying dates & 15 / 15 & Median 0.00139, p90
+0.00467 \\*
+AgACI & 10 April 2025 & 1 / 1 & 0.00428 \\*
+AgACI & 11 April 2025 & 1 / 1 & 0.00409 \\*
+\end{longtable}
+
+On all 15 DtACI qualifying dates, the normalised lower endpoint was zero
+and the median absolute-return cap was 3.73\%.
+
+On the 745 days when both DtACI scores issued bounded sets, the
+normalised interval was narrower on 526 days and the unnormalised
+interval on 219, with no ties. Median widths were 0.000185 (normalised)
+versus 0.000203 (unnormalised), while 90th-percentile widths were
+0.000369 versus 0.000331. On the 15 unbounded-set dates, the normalised
+median width expanded to roughly 7.5 times its jointly bounded median.
+Similarly, on the 758 days when both AgACI scores were bounded, the
+normalised interval was narrower on 536 days and the unnormalised
+interval on 222, with no ties; median widths were 0.000185 versus
+0.000206, and 90th-percentile widths were 0.000384 versus 0.000336.
+Thus, for both adaptive methods, the normalised score yielded a smaller
+median width and a larger 90th-percentile width on jointly bounded
+dates.
+
+The core pattern therefore recurred on a series chosen before observing
+its forecast outcomes: nearly identical empirical coverage coexisted
+with distinct capacities to exclude outcomes, and normalised intervals
+stayed finite while covering every observed outcome on the qualifying
+dates. Because these dates are few, clustered in a single episode, and
+partly shared across methods, the extension establishes recurrence in
+this series and period without estimating how frequently the phenomenon
+occurs in calmer regimes or other indices.
+
+An audit of the exported CSV verified all 3,040 rows (760 dates across
+four method--score groups), checking forecast and target agreement with
+the saved checkpoint, interval status and bounds, and direct hits
+recomputed from the exported bounds. The audit confirmed the single
+disagreement with the notebook rule; it did not independently regenerate
+the quantile thresholds.
+
+\section{Replay with closed membership in the
+updates}\label{replay-with-closed-membership-in-the-updates}
+
+To test whether the tie-breaking discrepancy in Section~\ref{coverage-rule-and-the-source-of-the-discrepancy} affects the
+adaptive trajectory itself, we inverted the type-7 quantile
+exactly---taking the first ascending quantile position at which the
+observed score is reached---to obtain the supremum miscoverage level
+under closed-set membership. Closed membership then drove both the
+expert updates and the reported sets, with DtACI's loss evaluated at the
+closed beta. Base forecasts, calibration history, initial state,
+learning rates, and method-specific weight updates were left unchanged,
+combining the published paper's closed membership with the notebook's
+quantile interpolation. As a verification check, running the same replay
+code under the original strict search and update rules reproduced every
+saved DtACI and AgACI decision, with a maximum \(\alpha_t\) difference
+of \(7.77 \times 10^{-16}\).
+
+\subsection*{Overall hits under three
+evaluations}\label{overall-hits-under-three-evaluations}
+
+Pairs are reported in normalised / unnormalised order. \emph{Notebook}
+uses the original notebook rule for both updates and scoring;
+\emph{Fixed levels} scores those same notebook sets by closed
+membership; \emph{Closed updates} applies closed membership to both
+updates and scoring.
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}@{}}
+\caption{Overall hits under three evaluations (normalised / unnormalised).}\label{tab:three-evaluations}\\
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Stock
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Method
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Days
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Notebook
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Fixed levels
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Closed updates
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\caption[]{(continued)}\\
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Stock
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Method
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Days
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Notebook
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Fixed levels
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Closed updates
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+AMD & AgACI & 6,251 & 5,632 / 5,652 & 5,648 / 5,650 & 5,631 / 5,651 \\*
+AMD & DtACI & 6,251 & 5,634 / 5,649 & 5,650 / 5,649 & 5,633 / 5,648 \\*
+BlackBerry & AgACI & 4,345 & 3,901 / 3,945 & 3,911 / 3,945 & 3,905 /
+3,946 \\*
+BlackBerry & DtACI & 4,345 & 3,892 / 3,937 & 3,902 / 3,937 & 3,897 /
+3,937 \\*
+Fannie Mae & AgACI & 6,251 & 5,623 / 5,676 & 5,683 / 5,675 & 5,629 /
+5,676 \\*
+Fannie Mae & DtACI & 6,251 & 5,611 / 5,658 & 5,672 / 5,659 & 5,626 /
+5,659 \\*
+NVIDIA & AgACI & 4,354 & 3,915 / 3,947 & 3,921 / 3,946 & 3,915 /
+3,947 \\*
+NVIDIA & DtACI & 4,354 & 3,909 / 3,933 & 3,915 / 3,933 & 3,915 /
+3,933 \\*
+\end{longtable}
+
+The apparent Fannie Mae reversal in the fixed-level column disappears
+once closed membership drives the adaptive updates. Across all pairs,
+the largest overall coverage gap remains below one percentage point.
+Under closed updates, the normalised replay still issues zero unbounded
+sets, whereas its unnormalised counterpart issues 641 for DtACI and 702
+for AgACI.
+
+\subsection*{Matched dates under closed
+updates}\label{matched-dates-under-closed-updates}
+
+Hits and narrower-set counts are computed on jointly bounded dates
+(normalised / unnormalised). The final column reports normalised hits on
+dates when only the unnormalised set is unbounded.
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}@{}}
+\caption{Matched dates under closed updates.}\label{tab:closed-matched}\\
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Stock
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Method
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Both bounded
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Hits
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Narrower
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Hit / open
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\caption[]{(continued)}\\
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Stock
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Method
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Both bounded
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Hits
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Narrower
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Hit / open
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+AMD & AgACI & 6,091 & 5,479 / 5,491 & 4,182 / 1,909 & 152 / 160 \\*
+AMD & DtACI & 6,112 & 5,504 / 5,509 & 4,232 / 1,880 & 129 / 139 \\*
+BlackBerry & AgACI & 4,135 & 3,709 / 3,736 & 3,289 / 846 & 196 / 210 \\*
+BlackBerry & DtACI & 4,173 & 3,736 / 3,765 & 3,267 / 906 & 161 / 172 \\*
+Fannie Mae & AgACI & 6,066 & 5,465 / 5,491 & 4,867 / 1,199 & 164 /
+185 \\*
+Fannie Mae & DtACI & 6,041 & 5,434 / 5,449 & 4,773 / 1,268 & 192 /
+210 \\*
+NVIDIA & AgACI & 4,207 & 3,781 / 3,800 & 2,945 / 1,262 & 134 / 147 \\*
+NVIDIA & DtACI & 4,234 & 3,805 / 3,813 & 3,057 / 1,177 & 110 / 120 \\*
+\end{longtable}
+
+Under closed updates, the largest jointly bounded coverage gap is
+29/4,173 (0.69 percentage points) for BlackBerry DtACI, and normalised
+intervals remain narrower on a majority of jointly bounded dates in
+every pair. This replay covers the two primary adaptive methods on the
+four original stocks; the MVP and S\&P 500 results elsewhere remain
+fixed-level diagnostics.
+
+\subsection{Uncertainty in paired coverage
+gaps}\label{uncertainty-in-paired-coverage-gaps}
+
+To gauge sampling uncertainty in the closed-update paired coverage gaps,
+we applied a circular moving-block bootstrap to the dated prediction
+histories. Within each stock and method, both scores' outcomes and the
+jointly bounded indicator were resampled together in contiguous blocks:
+block starts were drawn uniformly with replacement, concatenated, and
+truncated to the original series length. For each resample, we
+recomputed the normalised minus unnormalised hit rate over its jointly
+bounded dates. Table~\ref{tab:bootstrap} reports pointwise 95\% percentile intervals from
+4,000 resamples per pair and block length (random seed
+\texttt{20261204}). These intervals measure sensitivity to resampling
+the observed prediction histories without regenerating the adaptive
+trajectories inside each draw; their validity as confidence intervals
+for a broader data-generating process depends on how well block
+resampling captures its temporal dependence and non-stationarity.
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}@{}}
+\caption{Paired coverage gaps and block-bootstrap 95\% intervals (percentage points).}\label{tab:bootstrap}\\
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Stock
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Method
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Gap
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+10-day blocks
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+20-day blocks
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+60-day blocks
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\caption[]{(continued)}\\
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Stock
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Method
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Gap
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+10-day blocks
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+20-day blocks
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+60-day blocks
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+AMD & AgACI & -0.20 & {[}-0.66, +0.26{]} & {[}-0.66, +0.28{]} &
+{[}-0.69, +0.27{]} \\*
+AMD & DtACI & -0.08 & {[}-0.59, +0.41{]} & {[}-0.58, +0.44{]} &
+{[}-0.60, +0.48{]} \\*
+BlackBerry & AgACI & -0.65 & {[}-1.42, +0.15{]} & {[}-1.43, +0.19{]} &
+{[}-1.41, +0.10{]} \\*
+BlackBerry & DtACI & -0.69 & {[}-1.42, +0.07{]} & {[}-1.44, +0.07{]} &
+{[}-1.41, +0.05{]} \\*
+Fannie Mae & AgACI & -0.43 & {[}-1.08, +0.23{]} & {[}-1.12, +0.28{]} &
+{[}-1.09, +0.26{]} \\*
+Fannie Mae & DtACI & -0.25 & {[}-0.83, +0.35{]} & {[}-0.85, +0.36{]} &
+{[}-0.79, +0.31{]} \\*
+NVIDIA & AgACI & -0.45 & {[}-1.21, +0.28{]} & {[}-1.30, +0.36{]} &
+{[}-1.30, +0.38{]} \\*
+NVIDIA & DtACI & -0.19 & {[}-0.87, +0.52{]} & {[}-0.96, +0.59{]} &
+{[}-0.97, +0.63{]} \\*
+\end{longtable}
+
+All 24 intervals include zero. Although the point estimates are small,
+several intervals extend beyond one percentage point in magnitude, so we
+make no claim of formal equivalence. The unbounded-set counts and
+paired-width comparisons stand as separate descriptive findings.
+
+\section{Audit of the local coverage
+comparison}\label{audit-of-the-local-coverage-comparison}
+
+Equation 7 of \citet{gibbs2024conformal} defines local coverage as a
+centred 500-observation average around the plotted date \(t\), spanning
+indices \(t - 249\) through \(t + 250\). The notebook instead computes a
+trailing 500-observation average ending at \(t\) once the window is
+full. Because it passes \texttt{bandwidth\ =\ 1} to its averaging
+helper, both summaries weight every observation equally; a window's
+trailing date is therefore shifted exactly 250 trading observations
+after its centred date.
+
+The minima reported below come from the original notebook-rule run. Our
+initial comparison restricted displayed-date indices to
+\(t = 501, \dots, n - 250\) in a series of \(n\) evaluated outcomes.
+That restriction corresponded to trailing endpoints
+\(501, \dots, n - 250\) and centred endpoints \(751, \dots, n\), leaving
+shared endpoints \(751, \dots, n - 250\)---or \(n - 1000\) windows per
+group and 137,608 across all 32 groups (compared with \(n - 499\) per
+group and 153,640 across all complete windows). Separately, the
+notebook's plotting cutoff drops 500 rows after reshaping four methods
+into long form. In all five discrepancies listed below, the window
+attaining the lower minimum fell outside the other summary's eligible
+range. For BlackBerry's normalised MVP, the all-window minimum (82.4\%)
+lies below both restricted minima; because the two restricted ranges
+together omit only the very first complete window, that opening window
+accounts for the lower value.
+
+{\small
+\begin{longtable}[]{@{}lllll@{}}
+\caption{Local coverage minima that differ between the centred and trailing summaries.}\label{tab:window-minima}\\
+\toprule\noalign{}
+Stock & Score & Method & Centred minimum & Trailing minimum \\
+\midrule\noalign{}
+\endfirsthead
+\caption[]{(continued)}\\
+\toprule\noalign{}
+Stock & Score & Method & Centred minimum & Trailing minimum \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+BlackBerry & Normalised & MVP & 83.6\% & 82.6\% \\*
+BlackBerry & Unnormalised & Constant baseline & 69.8\% & 79.0\% \\*
+BlackBerry & Unnormalised & MVP & 69.4\% & 78.0\% \\*
+Fannie Mae & Normalised & Constant baseline & 82.2\% & 83.0\% \\*
+Fannie Mae & Normalised & MVP & 85.0\% & 83.2\% \\*
+\end{longtable}
+}
+
+For example, BlackBerry's unnormalised constant baseline hit 69.8\% over
+the window from 30 April 2019 through 22 April 2021; its midpoint fell
+inside the centred date restriction, whereas its endpoint fell outside
+the trailing one.
+
+\section{Interpretation and limits}\label{interpretation-and-limits}
+
+Marginal coverage averages across time. Whereas the conditional-coverage
+literature asks when predictive guarantees can hold at a given covariate
+value or within a subgroup~\citep{barber2021limits}, our matched-day diagnostic asks a
+narrower empirical question: on dates when one procedure issues the
+entire outcome space, what can the other procedure still exclude, and
+does it cover the realised outcome? The rates reported here are
+empirical frequencies on those selected dates and carry no
+distribution-free conditional coverage guarantee.
+
+Both score choices allowed DtACI and AgACI to stay close to their 90\%
+target coverage, yet they did so with materially different prediction
+sets. Under the coverage rule, counting every outcome as covered when
+\(C_t = [0, \infty)\) is formally correct; the issue is what a reader
+can infer from a high coverage rate about a procedure's ability to rule
+outcomes out. This replication demonstrates why evaluations should
+report direct coverage, the frequency of unbounded sets, and paired
+interval widths together. At the same time, the diagnostics highlight a
+genuine strength of the adaptive methods: switching scores caused far
+less divergence in rolling coverage under DtACI and AgACI than under the
+constant baseline.
+
+Several limits qualify these findings. The maximum window gaps and the
+Fannie Mae episode are descriptive, rolling windows overlap, and
+unbounded dates cluster during volatility spikes, all of which limit
+generalisation. The S\&P 500 evaluation covers 760 trading dates for one index under a
+protocol fixed before fitting. The 15 DtACI and two AgACI unbounded
+forecasts under the unnormalised score were concentrated in April and May
+2025. The extension establishes recurrence of the observed contrast
+under a second evaluation design. Its concentration in one episode
+limits what it can tell us about effect size, frequency, or mechanism. On the design side, although the
+original notebook ran GARCH separately for each score, an
+element-by-element comparison of the two saved one-step variance vectors
+confirmed exact equality across all 21,205 entries---zero differences
+for AMD (6,252), BlackBerry (4,346), NVIDIA (4,355), and Fannie Mae
+(6,252), including each series' initial pre-evaluation forecast. The
+score comparison therefore held the variance forecasts themselves
+strictly fixed alongside the evaluation dates, model specification, and
+algorithm settings.
+
+\subsection*{Why normalisation can change the adaptive trajectory}
+\label{why-normalisation-can-change-the-adaptive-trajectory}
+
+Write \(R_t=\sqrt{h_t}Z_t\), with \(h_t>0\) the conditional variance scale,
+\(Z_t\) a standardised innovation, and \(v_t>0\) the one-step variance
+forecast. The two scores satisfy
+\[
+ S_t^{\rm un}=|R_t^2-v_t|
+   =v_t\left|\frac{h_t}{v_t}Z_t^2-1\right|,
+ \qquad
+ S_t^{\rm norm}=\left|\frac{h_t}{v_t}Z_t^2-1\right|.
+\]
+If \(v_t=h_t\) and the innovation law is stable, the normalised score has
+the same distribution across variance regimes. The unnormalised score
+still varies in scale with \(h_t\). A variance increase can therefore
+make a new unnormalised error large relative to errors in the
+calibration window. A common positive scaling of every past and current
+score preserves the quantile comparisons. It is the variation of the
+scale \emph{across dates} that can change them.
+
+The feedback runs through \(\beta_t\), the largest miscoverage level
+compatible with including the outcome. When scores repeatedly exceed
+their historical thresholds, small \(\beta_t\) values can lead to misses
+and downward updates. For an ACI expert, one miss changes its level
+by \(-\gamma(1-\alpha)\), where \(\alpha\) is the target miscoverage.
+At \(\alpha=0.1\), a single miss can take an expert with
+\(\gamma=0.128\) from 0.1 to \(-0.0152\). A reported aggregate level
+also depends on the other experts and their weights. In the set
+construction in Section~\ref{reconstructing-the-prediction-sets}, a non-positive reported level produces the
+full range. Thus both score history and adaptation matter.
+
+The normalised score is unbounded above when \(Z_t^2\) is unbounded,
+even with a correct variance forecast. Normalisation supplies no
+general guarantee of positive miscoverage levels. If \(v_t\) is too
+small relative to \(h_t\), the ratio \(h_t/v_t\) can inflate the score.
+At a finite quantile \(q_t\), the upper endpoint is \(v_t(1+q_t)\),
+so the effect on the endpoint depends on both terms. Removing a
+varying scale factor can reduce the pressure towards unbounded sets
+when the forecast tracks that scale. This is an explanation consistent
+with the evidence. The comparison does not identify the mechanism.
+The accompanying protocol specifies replay and simulation tests that
+remain to be run.
+
+\paragraph{Score choice and clipping.}
+Score choice acts upstream, changing the ranks and feedback while
+retaining the algorithm's endpoint rule. Clipped ACI changes that
+rule to prevent infinite sets. \citet{angelopoulos2023conformal} discuss their clipped variant as a heuristic without the
+original validity guarantee. Any guarantee for a change of score
+still requires the assumptions for the method and score construction
+in question. This study did not compare against clipped ACI or test
+which approach performs better.
+
+
+\section{Code and data}\label{code-and-data}
+
+The code is at \url{https://github.com/dhwcmoore/rescience-dtaci} under the
+MIT licence. It offers two ways to rerun the analyses.
+
+\paragraph{From the saved inputs.} The runner \mbox{\path{run-audit.sh}} reads
+the forecast checkpoint and interval exports of our original runs, deposited
+on Zenodo~\citep{moore2026inputs}. It executes the decision-rule audit
+(Section~\ref{coverage-rule-and-the-source-of-the-discrepancy}), replays DtACI
+and AgACI under both rules
+(Section~\ref{replay-with-closed-membership-in-the-updates}), recomputes the
+block bootstrap (Table~\ref{tab:bootstrap}), and compares five regenerated
+tables with reference copies kept in the repository. It also checks every
+row of the S\&P~500 interval export and prints the two AgACI widths of
+Table~\ref{tab:sp500-only-unbounded}.
+
+Access to that archive is by request on its Zenodo record, for a reason we
+cannot remove. It contains a copy of the original notebook and R scripts,
+which the upstream repository publishes without a licence, and values derived
+from the S\&P~500 index, which its provider does not permit to be
+redistributed without written permission. FRED, the source of our index
+series, also serves only the most recent ten years of daily values, so the
+2018--2025 series cannot be relied on to remain downloadable there.
+
+\paragraph{From the public price files.} The four-stock results need nothing
+that is restricted. \mbox{\path{run-from-public.sh}} clones the authors'
+repository at the pinned commit~\citep{gibbs2024code} and checks the hashes of
+the notebook and price files. \mbox{\path{regenerate-forecasts.R}} then evaluates
+the authors' own score function from the notebook to refit the 21,205 rolling
+GARCH models, and \mbox{\path{replay-from-forecasts.py}} rebuilds
+Tables~\ref{tab:three-evaluations} and~\ref{tab:closed-matched} and the block
+bootstrap from the result. With R~4.3.3 and \texttt{rugarch}~1.5-6 on
+Linux, the refitted forecasts agree with the archived ones to a relative
+difference of at most $3\times10^{-6}$ on the 205 dated forecasts recorded
+in the reference tables. Every count in
+Tables~\ref{tab:three-evaluations} and~\ref{tab:closed-matched} matches the
+archived value, including the 641 and 702 unbounded sets, and the intervals
+of Table~\ref{tab:bootstrap} agree to within $10^{-10}$. The refits took 14
+minutes on two cores.
+
+\paragraph{Environment.} The original runs used \texttt{rugarch}~1.5-6 for
+the GARCH fits. The Python analyses use Python~3.13 with the package
+versions pinned in \mbox{\path{requirements.txt}}.
+
+\appendix
+
+\section{Secondary MVP comparator}\label{appendix-a-secondary-mvp-comparator}
+
+MVP~\citep{bastani2022practical} receives the same conformity-score streams
+via the notebook's beta transformation, but its stochastic thresholds
+and update rule make it a secondary comparator. The table below uses a
+seed-2026 replay with per-run resets and evaluates fixed sets by direct
+membership. Pairs are reported as normalised / unnormalised; coverage
+and gaps are in percentages and percentage points, respectively.
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1667}}@{}}
+\caption{Secondary MVP comparator (seed 2026, direct membership).}\label{tab:mvp}\\
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Stock
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Method
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Overall (\%)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Exclusive hits
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Minima (\%)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Largest gap (pp)
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\caption[]{(continued)}\\
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Stock
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Method
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Overall (\%)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Exclusive hits
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Minima (\%)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Largest gap (pp)
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+AMD & MVP & 89.6 / 90.7 & 179 / 245 & 83.4 / 75.2 & +11.0 \\*
+BlackBerry & MVP & 88.8 / 88.0 & 202 / 169 & 81.8 / 68.4 & +21.0 \\*
+Fannie Mae & MVP & 89.8 / 90.2 & 254 / 279 & 81.8 / 63.8 & +19.4 \\*
+NVIDIA & MVP & 89.5 / 89.6 & 199 / 205 & 83.2 / 70.6 & +18.4 \\*
+\end{longtable}
+
+Across seeds 2026--2030, the unnormalised score produced 67, 86, 93, 62,
+and 38 unbounded sets across the four stocks, whereas the normalised
+score produced zero at all five seeds.
+
+\section{Reproduction record}\label{appendix-b-reproduction-record}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Original code:} \path{VolatilityExperiment.ipynb},
+  \path{DtACI.R}, \path{AgACI.R}, \path{MVP.R}, and the four CSV
+  files under \path{MajorDailyReturns/}.
+\item
+  \textbf{Baseline run:}
+  \path{replication-baseline-20261204-0819.log}, and seven PDF figures
+  under \path{Figures/}: \path{VolatilityCoverage.pdf},
+  \path{VolatilityCoverageBad.pdf}, \path{BernComparison.pdf},
+  \path{BernComparisonBad.pdf},
+  \path{VolatilityCoverageVariableEta.pdf},
+  \path{VolatilityCoverageVariableEtaBad.pdf}, and
+  \path{stockPrices.pdf}.
+\item
+  \textbf{Follow-up run:} \path{ReplicationAnalysis-20261204-0956/}
+  containing \path{run.log}, \path{rolling_scores_forecasts.rds},
+  \path{daily_outcomes.csv}, \path{coverage_summaries.csv},
+  \path{coverage_minima.csv}, \path{date_alignment.csv}, and
+  \path{missing_outcomes.csv} (header only).
+\item
+  \textbf{S\&P 500 extension:} \path{protocol.md},
+  \texttt{SHA256SUMS}, \path{sp500-rolling-forecasts.rds},
+  \path{sp500-daily-intervals.csv}, and
+  \path{sp500-agaci-paired-widths.csv}.
+\item
+  \textbf{Four-stock follow-up exports:}
+  \path{daily-direct-intervals.csv},
+  \path{jointly-bounded-summary.csv}, \path{endpoint-summary.csv},
+  and \path{mvp-seed-summary.csv} (the bundled R script writes the
+  endpoint and seed summaries to a single file,
+  \path{endpoint-and-seed-summary.csv}).
+\item
+  \textbf{Audits, closed replay, and bootstrap:} The Python scripts
+  \path{dtaci-decision-audit.py} and \path{dtaci-closed-replay.py}
+  read \path{dtaci-review-inputs.zip}, which contains the audit
+  inputs. The source bundle contains the decision-rule counts and dates,
+  the AgACI widths, and both closed-update summary tables. The paired
+  uncertainty analysis runs \path{dtaci-paired-bootstrap.py} on
+  \path{closed-replay-daily.csv}, writing
+  \path{dtaci-paired-bootstrap.csv}. Section~\ref{code-and-data}
+  gives the locations of the code and of these inputs.
+\end{itemize}
+
+The four-stock reconstruction generated a forecast-level export of
+339,216 rows, including five MVP replays. During export, the script
+verified the saved score and variance inputs, checked deterministic
+notebook decisions against the saved outcomes, and computed direct hits
+from the reconstructed bounds. Per-seed MVP results appear in Appendix~\ref{appendix-a-secondary-mvp-comparator}; the local-window audit in Section~\ref{audit-of-the-local-coverage-comparison} uses the original notebook-rule
+run.
+

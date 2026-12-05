@@ -1,0 +1,122 @@
+# To be filled by the author(s) at the time of submission
+# -------------------------------------------------------
+
+# Title of the article:
+#  - For a successful replication, it should be prefixed with "[Re]"
+#  - For a failed replication, it should be prefixed with "[¬Re]"
+#  - For other article types, no instruction (but please, not too long)
+title: "[Re] What Coverage Leaves Open: A Replication and Extension of the DtACI Stock-Volatility Experiment"
+
+# List of authors with name, orcid number, email and affiliation
+# Affiliation "*" means contact author (required even for single-authored papers)
+authors:
+  - name: Duston Moore
+    orcid: 0009-0008-1103-9652
+    email: dhwcmoore@gmail.com
+    affiliations: 1,*
+
+# List of affiliations with code (corresponding to author affiliations), name
+# and address.
+affiliations:
+  - code:    1
+    name:    Independent researcher
+    address: Edmonton, Alberta, Canada
+
+# List of keywords (adding the programming language might be a good idea)
+keywords: conformal prediction, adaptive conformal inference, DtACI, volatility forecasting, distribution shift, Python, R
+
+# Code URL and DOI/SWH (url is mandatory for replication, doi after acceptance)
+code:
+  - url: https://github.com/dhwcmoore/rescience-dtaci
+  - doi:
+  - swh:
+
+# Data URL and DOI (optional if no data)
+data:
+  - url: https://doi.org/10.5281/zenodo.24851416
+  - doi: 10.5281/zenodo.24851416
+
+# Information about the original article that has been replicated
+replication:
+ - cite: "I. Gibbs and E. J. Candès. Conformal Inference for Online Prediction with Arbitrary Distribution Shifts. Journal of Machine Learning Research 25(162):1-36, 2024."
+ - bib: gibbs2024conformal
+ - url: https://jmlr.org/papers/v25/22-1218.html
+ - doi:
+
+# Don't forget to surround abstract with double quotes
+abstract: "Adaptive conformal procedures can maintain empirical coverage by
+  occasionally issuing the entire outcome space. We replicate the
+  stock-volatility experiment of Gibbs and Candès' DtACI paper from the
+  authors' notebook, reconstruct every daily prediction set with independent
+  code, and find two departures of the code from the paper: a strict treatment
+  of tied scores and a trailing rather than centred local-coverage window.
+  Replaying the updates under the paper's tie rule moves no DtACI or AgACI
+  coverage rate by more than 0.24 percentage points. Using the four original stock series, we then ask what changes when
+  the conformity score is altered while the base variance forecasts and
+  evaluation dates are held fixed. With the unnormalised score, DtACI and
+  AgACI issued the full non-negative range on 641 and 702 stock-days,
+  respectively, under closed membership. On those same dates, the normalised
+  score yielded bounded intervals that covered 592 and 646 realised outcomes.
+  On jointly bounded dates, the normalised interval was narrower on most days
+  in every stock-method pair, and the largest absolute coverage gap was 0.69
+  percentage points. Zero returns create exact ties at a normalised score of
+  one, so the sign of a small coverage gap can depend on how ties are handled.
+  A prospectively specified S&P 500 extension over 760 trading days showed the
+  same contrast, concentrated in April and May 2025. Coverage alone does not
+  show what a procedure can rule out, so we report direct coverage,
+  unbounded-set frequency, and paired interval widths together."
+
+# Bibliography file (yours)
+bibliography: bibliography.bib
+
+# Type of the article
+# Type can be:
+#  * Editorial
+#  * Letter
+#  * Replication
+type: Replication
+
+# Scientific domain of the article (e.g. Computational Neuroscience)
+#  (one domain only & try to be not overly specific)
+domain: Statistics
+
+# Coding language (main one only if several)
+language: Python
+
+
+# To be filled by the author(s) after acceptance
+# -----------------------------------------------------------------------------
+
+# For example, the URL of the GitHub issue where review actually occured
+review:
+  - url:
+
+contributors:
+  - name:
+    orcid:
+    role: editor
+  - name:
+    orcid:
+    role: reviewer
+  - name:
+    orcid:
+    role: reviewer
+
+# This information will be provided by the editor
+dates:
+  - received:
+  - accepted:
+  - published:
+
+# This information will be provided by the editor
+article:
+  - number: # Article number will be automatically assigned during publication
+  - doi:    # DOI from Zenodo
+  - url:    # Final PDF URL (Zenodo or rescience website?)
+
+# This information will be provided by the editor
+journal:
+  - name:   "ReScience C"
+  - issn:   2430-3658
+  - volume:
+  - issue:

@@ -3,3 +3,14 @@ __pycache__/
 *.pyc
 run-output/
 dtaci-review-inputs.zip
+article/*.aux
+article/*.bbl
+article/*.bcf
+article/*.blg
+article/*.fdb_latexmk
+article/*.fls
+article/*.log
+article/*.out
+article/*.run.xml
+article/*.xdv
+public-run/
