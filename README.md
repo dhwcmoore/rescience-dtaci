@@ -5,6 +5,11 @@ ReScience C replication of the stock-volatility experiment of Gibbs and
 Candès (2024), "Conformal Inference for Online Prediction with Arbitrary
 Distribution Shifts", *Journal of Machine Learning Research* 25(162).
 
+The preprint is on Zenodo. Version 3 is at
+[doi:10.5281/zenodo.24990395](https://doi.org/10.5281/zenodo.24990395), and
+[doi:10.5281/zenodo.24850843](https://doi.org/10.5281/zenodo.24850843)
+always resolves to the latest version.
+
 There are two ways to rerun the analyses. The first starts from the public
 price files and needs no restricted input. The second starts from the saved
 inputs of the original runs and also covers the S&P 500 extension.
