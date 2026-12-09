@@ -813,6 +813,33 @@ code under the original strict search and update rules reproduced every
 saved DtACI and AgACI decision, with a maximum \(\alpha_t\) difference
 of \(7.77 \times 10^{-16}\).
 
+\subsection*{Separating numerical approximation from boundary membership}
+
+We added an exact strict replay to the four-stock comparison. With the
+notebook's type-7 interpolation, we computed the strict boundary directly
+by inverting the quantile at the last position equalling the realised score
+(or by interpolating between adjacent scores). At interior levels the strict
+replay counts a hit only below that boundary. The closed replay instead
+includes equality. Both use the same full-range convention for non-positive
+levels and empty-set convention at levels of one or above. All three replays
+start from the same saved scores and forecasts and regenerate their own
+adaptive trajectories.
+
+Across 84,804 stock--date--method--score evaluations, the switch from the
+notebook to exact strict beta changed 46 coverage decisions (22 normalised
+and 24 unnormalised). This comparison includes replacing the notebook's
+inclusive comparison to the bisection midpoint with strict membership at
+the exact boundary. The switch from exact strict to exact closed beta
+changed 202 decisions, all normalised. These counts record flips in either
+direction and include the effects of earlier updates on later forecasts.
+
+For Fannie Mae DtACI, the three replays recorded 5,611, 5,610 and 5,626
+normalised hits, respectively, and 5,658, 5,659 and 5,659 unnormalised hits.
+No normalised run issued an unbounded set. With unnormalised scores, the
+three replays issued 640, 641 and 641 unbounded sets for DtACI and 707, 702
+and 702 for AgACI. The boundary convention affected fine-grained coverage
+while the contrast in unbounded sets persisted across all three replays.
+
 \subsection*{Overall hits under three
 evaluations}\label{overall-hits-under-three-evaluations}
 

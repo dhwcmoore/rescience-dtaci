@@ -1,4 +1,4 @@
-"""Replay four-stock DtACI and AgACI with closed type-7 membership.
+"""Compare three four-stock DtACI and AgACI beta update rules.
 Usage: python dtaci-closed-replay.py dtaci-review-inputs.zip output_directory
 Dependencies: numpy, pandas, rdata.
 """
@@ -21,9 +21,10 @@ def quantile(history, probability):
     weight = index - left
     return (1 - weight) * history[left] + weight * history[right]
 
-def closed_beta(history, score):
-    # Invert the interpolated quantile on the first segment reaching score.
-    i = np.searchsorted(history, score, side="left")
+def exact_beta(history, score, *, closed):
+    # Closed membership begins at the first quantile reaching the score.
+    # Strict membership begins beyond the last quantile equalling the score.
+    i = np.searchsorted(history, score, side="left" if closed else "right")
     if i == 0:
         return 1.
     if i == len(history):
@@ -46,20 +47,37 @@ def membership(history, score, alpha):
             (score <= quantile(history, np.clip(1 - alpha, 0, 1))))
 
 def replay(scores, cap, method, closed):
+    rule = "closed" if closed else "notebook"
+    return replay_with_beta(scores, cap, method, rule)[:3]
+
+
+def replay_with_beta(scores, cap, method, rule):
     a = np.full(len(GAMMAS), TARGET)
     p = np.full(len(a), 1 / len(a))
     sum_sq = np.zeros_like(a)
     eta = np.zeros_like(a)
     losses = np.zeros_like(a)
     maximum = np.zeros_like(a)
-    levels, hits, radii = [], [], []
+    levels, hits, radii, betas = [], [], [], []
     for t in range(1, len(scores)):
         h = np.sort(scores[max(0, t-cap):t])
         y = scores[t]
-        beta = closed_beta(h, y) if closed else notebook_beta(h, y)
         level = np.dot(p, a)
-        hit = bool(membership(h, y, level)) if closed else level <= beta
-        expert_hit = membership(h, y, a) if closed else a <= beta
+        if rule == "notebook":
+            beta = notebook_beta(h, y)
+            hit = level <= beta
+            expert_hit = a <= beta
+        elif rule == "strict":
+            beta = exact_beta(h, y, closed=False)
+            # A strict quantile hit excludes the analytic boundary itself.
+            # Preserve the full range at alpha <= 0 and the empty set at >= 1.
+            hit = (level <= 0) or (level < beta)
+            expert_hit = (a <= 0) | (a < beta)
+        else:
+            beta = exact_beta(h, y, closed=True)
+            hit = membership(h, y, level)
+            expert_hit = membership(h, y, a)
+        betas.append(beta)
         levels.append(level)
         hits.append(hit)
         radii.append(quantile(h, 1-level) if 0 < level < 1 else np.nan)
@@ -80,7 +98,7 @@ def replay(scores, cap, method, closed):
             weight = eta * np.exp(-eta*losses + np.max(eta*losses))
             p = weight / weight.sum()
         a += GAMMAS * (TARGET - ~expert_hit)
-    return np.array(levels), np.array(hits), np.array(radii)
+    return tuple(np.asarray(series) for series in (levels, hits, radii, betas))
 
 def main():
     p = argparse.ArgumentParser()
@@ -107,14 +125,16 @@ def main():
         assert np.array_equal(dates, old.date)
         assert np.allclose(variance, old.variance, rtol=1e-13, atol=0)
         assert np.allclose(actual, old.actual, rtol=1e-13, atol=0)
-        old_level, old_hit, _ = replay(values, int(x["lookback"][0]), method, False)
+        old_level, old_hit, _, old_beta = replay_with_beta(values, int(x["lookback"][0]), method, "notebook")
         assert np.array_equal(old_hit, old.notebook_hit), (stock, score, method)
         delta = np.max(abs(old_level-old.level))
         assert delta < 1e-10
         worst_level_delta = max(worst_level_delta, delta)
-        level, hit, radius = replay(values, int(x["lookback"][0]), method, True)
+        level, hit, radius, closed_beta = replay_with_beta(values, int(x["lookback"][0]), method, "closed")
+        strict_level, strict_hit, strict_radius, strict_beta = replay_with_beta(values, int(x["lookback"][0]), method, "strict")
         if score == "normalized":
             radius *= variance
+            strict_radius *= variance
         bounded = (level > 0) & (level < 1)
         lower = np.where(level <= 0, 0, np.maximum(0, variance-radius))
         upper = np.where(level <= 0, np.inf, variance+radius)
@@ -125,10 +145,17 @@ def main():
                                  lower[hit != direct_hit], rtol=1e-12, atol=1e-15) |
                       np.isclose(actual[hit != direct_hit],
                                  upper[hit != direct_hit], rtol=1e-12, atol=1e-15))
+        strict_width = variance + strict_radius - np.maximum(0, variance-strict_radius)
         rows.append(pd.DataFrame(dict(stock=stock, score=score, method=method,
             date=dates, level=level, hit=hit, unbounded=level<=0,
             empty=level>=1, lower=lower, upper=upper,
             width=np.where(bounded, upper-lower, np.nan),
+            notebook_beta=old_beta, strict_beta=strict_beta, closed_beta=closed_beta,
+            notebook_level=old_level, strict_level=strict_level, strict_hit=strict_hit,
+            strict_width=strict_width,
+            strict_unbounded=strict_level<=0, strict_empty=strict_level>=1,
+            search_changed_hit=old_hit != strict_hit,
+            membership_changed_hit=strict_hit != hit,
             notebook_hit=old.notebook_hit.to_numpy(),
             fixed_level_closed_hit=old.direct_hit.to_numpy(),
             notebook_unbounded=old.kind.eq("unbounded").to_numpy())))
@@ -136,6 +163,10 @@ def main():
     summary = d.groupby(["stock","method","score"]).agg(
         dates=("hit","size"), notebook_hits=("notebook_hit","sum"),
         fixed_level_closed_hits=("fixed_level_closed_hit","sum"),
+        strict_replay_hits=("strict_hit","sum"), strict_replay_unbounded=("strict_unbounded","sum"),
+        strict_replay_empty=("strict_empty","sum"),
+        search_changed_hit_days=("search_changed_hit","sum"),
+        membership_changed_hit_days=("membership_changed_hit","sum"),
         closed_replay_hits=("hit","sum"), notebook_unbounded=("notebook_unbounded","sum"),
         closed_replay_unbounded=("unbounded","sum"), closed_replay_empty=("empty","sum"))
     paired = []
@@ -151,11 +182,14 @@ def main():
             unnormalized_only_unbounded=sum(unnorm_open),
             normalized_hits_on_those_days=sum(a.hit[unnorm_open])))
     paired = pd.DataFrame(paired)
-    print(f"Strict replay reproduced every adaptive notebook hit; maximum level delta {worst_level_delta:.3g}")
+    print(f"Notebook replay reproduced every archived adaptive hit; maximum level delta {worst_level_delta:.3g}")
     print(summary.to_string())
     print(paired.to_string(index=False))
     d.to_csv(args.output/"closed-replay-daily.csv",index=False)
-    summary.to_csv(args.output/"three-procedure-summary.csv")
+    summary.to_csv(args.output/"beta-replay-summary.csv")
+    summary[["dates", "notebook_hits", "fixed_level_closed_hits", "closed_replay_hits",
+             "notebook_unbounded", "closed_replay_unbounded", "closed_replay_empty"]].to_csv(
+                 args.output/"three-procedure-summary.csv")
     paired.to_csv(args.output/"closed-replay-paired.csv",index=False)
 
 if __name__ == "__main__":

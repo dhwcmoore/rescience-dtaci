@@ -1,0 +1,17 @@
+stock,method,score,dates,notebook_hits,fixed_level_closed_hits,strict_replay_hits,strict_replay_unbounded,strict_replay_empty,search_changed_hit_days,membership_changed_hit_days,closed_replay_hits,notebook_unbounded,closed_replay_unbounded,closed_replay_empty
+AMD,AgACI,normalized,6251,5632,5648,5630,0,0,6,31,5631,0,0,0
+AMD,AgACI,unnormalized,6251,5652,5650,5651,160,0,7,0,5651,159,160,0
+AMD,DtACI,normalized,6251,5634,5650,5633,0,0,3,28,5633,0,0,0
+AMD,DtACI,unnormalized,6251,5649,5649,5648,139,0,1,0,5648,139,139,0
+Blackberry,AgACI,normalized,4345,3901,3911,3900,0,0,1,15,3905,0,0,0
+Blackberry,AgACI,unnormalized,4345,3945,3945,3946,210,0,3,0,3946,211,210,0
+Blackberry,DtACI,normalized,4345,3892,3902,3890,0,0,2,13,3897,0,0,0
+Blackberry,DtACI,unnormalized,4345,3937,3937,3937,172,0,0,0,3937,172,172,0
+Fannie Mae,AgACI,normalized,6251,5623,5683,5621,0,0,2,46,5629,0,0,0
+Fannie Mae,AgACI,unnormalized,6251,5676,5675,5676,185,0,8,0,5676,191,185,0
+Fannie Mae,DtACI,normalized,6251,5611,5672,5610,0,0,3,54,5626,0,0,0
+Fannie Mae,DtACI,unnormalized,6251,5658,5659,5659,210,0,1,0,5659,210,210,0
+Nvidia,AgACI,normalized,4354,3915,3921,3915,0,0,2,8,3915,0,0,0
+Nvidia,AgACI,unnormalized,4354,3947,3946,3947,147,0,2,0,3947,146,147,0
+Nvidia,DtACI,normalized,4354,3909,3915,3910,0,0,3,7,3915,0,0,0
+Nvidia,DtACI,unnormalized,4354,3933,3933,3933,120,0,2,0,3933,119,120,0

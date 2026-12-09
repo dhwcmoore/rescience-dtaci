@@ -41,7 +41,8 @@ or data from the upstream repository is copied into this one.
     bash run-audit.sh ../dtaci-review-inputs.zip ./run-output
 
 Choose a new output directory. The runner executes the decision-rule audit,
-replays DtACI and AgACI, regenerates the paired block bootstrap, and compares
+replays DtACI and AgACI with notebook, exact strict and exact closed beta,
+regenerates the paired block bootstrap, and compares
 the regenerated results with the archived tables.
 
 The input is the separate file dtaci-review-inputs.zip. Its SHA-256 is:
@@ -76,6 +77,10 @@ downloading, confirm the SHA-256 above before running the audit.
 | code/dtaci-paired-bootstrap.py | Computes paired circular block-bootstrap intervals on the closed-update trajectories. |
 | code/check-results.py | Checks five regenerated tables against the saved reference CSVs. |
 | code/dtaci-followup-audit.R | Optional earlier R reconstruction, including the seeded MVP comparison. Run from the original project root with that project's saved inputs and upstream R scripts. |
+
+The saved-input replay writes the three-arm comparison to
+`closed-replay/beta-replay-summary.csv`. The two contrasts changed 46 and
+202 daily coverage decisions, respectively, over 84,804 evaluations.
 
 The expected directory contains the reference outputs, including the two
 dated AgACI widths. The mechanism protocol documents proposed future

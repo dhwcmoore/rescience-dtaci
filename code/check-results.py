@@ -10,6 +10,7 @@ checks = {
     "decision-rule-counts.csv": "decision-audit/decision-rule-counts.csv",
     "decision-rule-dates.csv": "decision-audit/decision-rule-dates.csv",
     "three-procedure-summary.csv": "closed-replay/three-procedure-summary.csv",
+    "beta-replay-summary.csv": "closed-replay/beta-replay-summary.csv",
     "closed-replay-paired.csv": "closed-replay/closed-replay-paired.csv",
     "dtaci-paired-bootstrap.csv": "dtaci-paired-bootstrap.csv",
 }
